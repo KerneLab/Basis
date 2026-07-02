@@ -150,7 +150,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		/**
 		 * 
 		 */
-		private static final long serialVersionUID = -6259816417783534899L;
+		private static final long serialVersionUID = 1L;
 
 		@Override
 		public int compare(T[] o1, T[] o2)
@@ -234,7 +234,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 			/**
 			 * 
 			 */
-			private static final long	serialVersionUID	= 1515152016778877444L;
+			private static final long	serialVersionUID	= 1L;
 
 			private String				entry				= null;
 
@@ -329,7 +329,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		/**
 		 * 
 		 */
-		private static final long		serialVersionUID	= -7912039879626749853L;
+		private static final long		serialVersionUID	= 1L;
 
 		public static final String		VAR_DEFINE_MARK		= "var";
 
@@ -459,7 +459,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		/**
 		 * 
 		 */
-		private static final long	serialVersionUID	= -2638142033937727881L;
+		private static final long	serialVersionUID	= 1L;
 
 		public static final String	DEFINE_MARK			= "function";
 
@@ -726,7 +726,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 			/**
 			 * 
 			 */
-			private static final long			serialVersionUID	= -7397716884280949033L;
+			private static final long			serialVersionUID	= 1L;
 
 			private static Map<Class<?>, Short>	TYPE_RANK			= new HashMap<Class<?>, Short>();
 
@@ -912,7 +912,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		/**
 		 * 
 		 */
-		private static final long	serialVersionUID	= 2156642568827950757L;
+		private static final long	serialVersionUID	= 1L;
 
 		public static final int		LAST				= -1;
 
@@ -2325,35 +2325,86 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 			return index < 0 ? index + length() : index;
 		}
 
+		protected Set<String> indices()
+		{
+			return keySet(array());
+		}
+
 		@Override
 		public boolean isEmpty()
 		{
 			return array().isEmpty() && super.isEmpty();
 		}
 
+		@Override
+		public Iterator<Object> iterator()
+		{
+			return new ValueIterator<Object>(this, indices());
+		}
+
+		/**
+		 * Fetch the iterator which would iterate all the elements in this JSAN
+		 * that could be cast to the given class.
+		 * 
+		 * @param cls
+		 *            The target class, null means iterate all.
+		 * @return An iterator.
+		 */
+		@Override
+		public <T> Iterator<T> iterator(Class<T> cls)
+		{
+			return new ValueIterator<T>(this, indices(), cls);
+		}
+
+		/**
+		 * Fetch the iterator which would iterate all the elements in this JSAN
+		 * start with the given key.
+		 * 
+		 * @param key
+		 *            From where the iteration would be started.
+		 * @return An iterator.
+		 */
+		@Override
+		public Iterator<Object> iterator(String key)
+		{
+			return new ValueIterator<Object>(this, indices()).reset(key);
+		}
+
+		/**
+		 * Fetch the iterator which would iterate all the elements in this JSAN
+		 * that has been transformed to the target class with the given
+		 * Transform.
+		 * 
+		 * @param tran
+		 *            The transform which would transform each element.
+		 * @return An iterator.
+		 */
+		@Override
+		public <T> Iterator<T> iterator(Transform<T> tran)
+		{
+			return new ValueIterator<T>(this, indices(), tran);
+		}
+
 		@SuppressWarnings("unchecked")
 		@Override
 		public Set<String> keySet()
 		{
-			return new CombinedSet<String>(keySet(array()), object().keySet());
+			return new CombinedSet<String>(indices(), object().keySet());
 		}
 
-		public String lastKeyOf(Object value)
+		public String lastIndexOf(Object value)
 		{
 			String key = null;
 
-			if (containsValue(value))
+			ValueIterator<Object> iter = new ValueIterator<Object>(this, indices()).reset(length());
+			while (iter.hasPrevious())
 			{
-				ValueIterator<Object> iter = new ValueIterator<Object>().reset(size());
-				while (iter.hasPrevious())
-				{
-					iter.previous();
+				iter.previous();
 
-					if (Tools.equals(value, iter.get()))
-					{
-						key = iter.key();
-						break;
-					}
+				if (Tools.equals(value, iter.get()))
+				{
+					key = iter.key();
+					break;
 				}
 			}
 
@@ -5320,7 +5371,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		/**
 		 * 
 		 */
-		private static final long	serialVersionUID	= 5584855948726666241L;
+		private static final long	serialVersionUID	= 1L;
 
 		public static int			DEFAULT_VIEW		= 15;
 
@@ -5382,49 +5433,57 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		public T transform(JSON json, String entry, Object value);
 	}
 
-	public class ValueIterator<T> implements Iterator<T>, Iterable<T>, Serializable
+	public static class ValueIterator<T> implements Iterator<T>, Serializable
 	{
 		/**
 		 * 
 		 */
-		private static final long		serialVersionUID	= 7218728241929428448L;
+		private static final long		serialVersionUID	= 1L;
 
-		private Class<T>				cls;
+		protected final JSON			json;
 
-		private Transform<T>			tran;
+		protected final List<String>	keys;
 
-		private List<String>			keys				= new ArrayList<String>();
+		private Class<T>				cls					= null;
+
+		private Transform<T>			tran				= null;
 
 		private ListIterator<String>	iter;
 
 		private String					key;
 
-		protected ValueIterator()
+		protected ValueIterator(JSON json)
 		{
-			this.keys.addAll(keySet());
+			this(json, json.keySet());
+		}
+
+		protected ValueIterator(JSON json, Collection<String> keys)
+		{
+			this.json = json;
+			this.keys = new ArrayList<String>(keys);
 			this.iter = this.keys.listIterator();
 		}
 
-		protected ValueIterator(Class<T> cls)
+		protected ValueIterator(JSON json, Collection<String> keys, Class<T> cls)
 		{
-			this();
+			this(json, keys);
 			this.cls = cls;
 		}
 
-		protected ValueIterator(Transform<T> tran)
+		protected ValueIterator(JSON json, Collection<String> keys, Transform<T> tran)
 		{
-			this();
+			this(json, keys);
 			this.tran = tran;
 		}
 
 		@SuppressWarnings("unchecked")
 		protected T get()
 		{
-			Object o = JSON.this.attr(key);
+			Object o = json.attr(key);
 
 			if (tran != null)
 			{
-				return tran.transform(JSON.this, key, o);
+				return tran.transform(json, key, o);
 			}
 			else if (cls == null || cls.isInstance(o))
 			{
@@ -5471,19 +5530,9 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 			return iter;
 		}
 
-		public Iterator<T> iterator()
-		{
-			return this;
-		}
-
 		protected String key()
 		{
 			return key;
-		}
-
-		protected List<String> keys()
-		{
-			return keys;
 		}
 
 		public T next()
@@ -5502,7 +5551,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			if (key != null)
 			{
-				JSON.this.remove(key);
+				json.remove(key);
 				iter.remove();
 				key = null;
 			}
@@ -5519,41 +5568,13 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			int seq = 0;
 
-			try
+			for (String k : keys)
 			{
-				int index = Integer.parseInt(key);
-
-				if (index < 0)
+				if (Tools.equals(key, k))
 				{
-					throw new NumberFormatException();
+					break;
 				}
-
-				for (String k : keys)
-				{
-					try
-					{
-						if (index <= Integer.parseInt(k))
-						{
-							break;
-						}
-					}
-					catch (NumberFormatException e)
-					{
-						break;
-					}
-					seq++;
-				}
-			}
-			catch (NumberFormatException e)
-			{
-				for (String k : keys)
-				{
-					if (Tools.equals(key, k))
-					{
-						break;
-					}
-					seq++;
-				}
+				seq++;
 			}
 
 			return reset(seq);
@@ -5626,7 +5647,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 	/**
 	 * 
 	 */
-	private static final long					serialVersionUID			= 6090747632739206720L;
+	private static final long					serialVersionUID			= 1L;
 
 	public static final char					OBJECT_BEGIN_CHAR			= '{';
 	public static final String					OBJECT_BEGIN_MARK			= String.valueOf(OBJECT_BEGIN_CHAR);
@@ -7985,7 +8006,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 			}
 			else if (project != null && eleClass != null && IsJSAN(json))
 			{
-				for (JSON o : ((JSAN) json).iterator(JSON.class))
+				for (JSON o : Canal.iterable(((JSAN) json).iterator(JSON.class)))
 				{
 					if (o == null)
 					{
@@ -9327,9 +9348,9 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 	}
 
 	@Override
-	public ValueIterator<Object> iterator()
+	public Iterator<Object> iterator()
 	{
-		return new ValueIterator<Object>();
+		return new ValueIterator<Object>(this);
 	}
 
 	/**
@@ -9340,9 +9361,9 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 	 *            The target class, null means iterate all.
 	 * @return An iterator.
 	 */
-	public <T> ValueIterator<T> iterator(Class<T> cls)
+	public <T> Iterator<T> iterator(Class<T> cls)
 	{
-		return new ValueIterator<T>(cls);
+		return new ValueIterator<T>(this, this.keySet(), cls);
 	}
 
 	/**
@@ -9353,9 +9374,9 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 	 *            From where the iteration would be started.
 	 * @return An iterator.
 	 */
-	public ValueIterator<Object> iterator(String key)
+	public Iterator<Object> iterator(String key)
 	{
-		return iterator().reset(key);
+		return new ValueIterator<Object>(this).reset(key);
 	}
 
 	/**
@@ -9366,9 +9387,9 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 	 *            The transform which would transform each element.
 	 * @return An iterator.
 	 */
-	public <T> ValueIterator<T> iterator(Transform<T> tran)
+	public <T> Iterator<T> iterator(Transform<T> tran)
 	{
-		return new ValueIterator<T>(tran);
+		return new ValueIterator<T>(this, this.keySet(), tran);
 	}
 
 	public String keyOf(Object value)
