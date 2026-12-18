@@ -1894,7 +1894,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 
 			if (key != null)
 			{
-				Integer index = Index(key.toString());
+				Integer index = Index(key);
 
 				if (index == null)
 				{
@@ -2229,6 +2229,42 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			super.deleteAll(value);
 			return this;
+		}
+
+		@Override
+		public JSAN deleteNulls()
+		{
+			Set<String> keys = new HashSet<String>();
+			for (String key : object().keySet())
+			{
+				if (this.attr(key) == null)
+				{
+					keys.add(key);
+				}
+			}
+			for (String key : keys)
+			{
+				object().remove(key);
+			}
+			return this;
+		}
+
+		public JSAN deleteNulls(boolean jsonOnly)
+		{
+			if (jsonOnly)
+			{
+				return this.deleteNulls();
+			}
+
+			Set<String> keys = new HashSet<String>();
+			for (String key : this.keySet())
+			{
+				if (this.attr(key) == null)
+				{
+					keys.add(key);
+				}
+			}
+			return this.removeAll(keys);
 		}
 
 		@Override
@@ -9182,6 +9218,19 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		}
 
 		return this;
+	}
+
+	public JSON deleteNulls()
+	{
+		Set<String> keys = new HashSet<String>();
+		for (String key : this.keySet())
+		{
+			if (this.attr(key) == null)
+			{
+				keys.add(key);
+			}
+		}
+		return this.removeAll(keys);
 	}
 
 	@Override

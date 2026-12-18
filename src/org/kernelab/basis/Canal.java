@@ -6,6 +6,7 @@ import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -329,21 +330,6 @@ public class Canal<D> implements Iterable<D>
 
 	public static class ArrayCanal extends Canal<Object[]>
 	{
-		protected static final HashedEquality<Object[]> EQL = new HashedEquality<Object[]>()
-		{
-			@Override
-			public boolean equals(Object[] a, Object[] b)
-			{
-				return Tools.equals(a, b);
-			}
-
-			@Override
-			public int hashCode(Object[] obj)
-			{
-				return Tools.hashCode(obj);
-			}
-		};
-
 		public static <T extends Comparable<T>> Expr<Object[], T> $(final int idx)
 		{
 			return new Expr<Object[], T>()
@@ -366,7 +352,7 @@ public class Canal<D> implements Iterable<D>
 		@Override
 		public ArrayCanal distinct()
 		{
-			return this.distinct(EQL);
+			return this.distinct(ArrayRow.EQL);
 		}
 
 		@Override
@@ -390,7 +376,7 @@ public class Canal<D> implements Iterable<D>
 		@Override
 		public ArrayCanal intersection(Canal<? extends Object[]> that)
 		{
-			return this.intersection(that, EQL);
+			return this.intersection(that, ArrayRow.EQL);
 		}
 
 		@Override
@@ -415,6 +401,29 @@ public class Canal<D> implements Iterable<D>
 		public ArrayCanal peek(Action<? super Object[]> action)
 		{
 			return super.peek(action).toArrays();
+		}
+
+		public ArrayCanal pivot(Mapper<Object[], ?>[] restKeys, final Mapper<Object[], ?> forItem,
+				final Object[] inList, final Aggregator<?, ?>... aggrs)
+		{
+			return super.pivot(new Mapper<Object[], Object[]>()
+			{
+				@Override
+				public Object[] map(Object[] el) throws Exception
+				{
+					Object[] res = new Object[1 + 2 * 1];
+					System.arraycopy(el, 0, res, 0, el.length);
+					return res;
+				}
+			}, new PivotResultSetter<Object[]>()
+			{
+				@Override
+				public void set(Object[] row, int rests, int inIdx, Object[] inList, int aggIdx,
+						Aggregator<?, ?>[] aggrs, Object value)
+				{
+					row[rests + inIdx * aggrs.length + aggIdx] = value;
+				}
+			}, restKeys, forItem, inList, aggrs).toArrays();
 		}
 
 		@Override
@@ -476,7 +485,7 @@ public class Canal<D> implements Iterable<D>
 		@Override
 		public ArrayCanal subtract(Canal<? extends Object[]> that)
 		{
-			return this.subtract(that, EQL);
+			return this.subtract(that, ArrayRow.EQL);
 		}
 
 		@Override
@@ -522,6 +531,67 @@ public class Canal<D> implements Iterable<D>
 					row[row.length - aggrs.length + idx] = res;
 				}
 			}, aggrs).toArrays();
+		}
+	}
+
+	public static class ArrayRow
+	{
+		public static final HashedEquality<Object[]>	EQL	= new HashedEquality<Object[]>()
+															{
+																@Override
+																public boolean equals(Object[] a, Object[] b)
+																{
+																	return Tools.equals(a, b);
+																}
+
+																@Override
+																public int hashCode(Object[] obj)
+																{
+																	return Tools.hashCode(obj);
+																}
+															};
+
+		public final Object[]							row;
+
+		public ArrayRow(Object... row)
+		{
+			this.row = row;
+		}
+
+		@Override
+		public boolean equals(Object obj)
+		{
+			if (this == obj)
+			{
+				return true;
+			}
+			if (obj == null)
+			{
+				return false;
+			}
+			if (!(obj instanceof ArrayRow))
+			{
+				return false;
+			}
+			ArrayRow oth = (ArrayRow) obj;
+			return Tools.equals(this.row, oth.row);
+		}
+
+		@Override
+		public int hashCode()
+		{
+			return Tools.hashCode(row);
+		}
+
+		@Override
+		public String toString()
+		{
+			return this.values().toString(", ", "(", ")");
+		}
+
+		public Canal<Object> values()
+		{
+			return Canal.of(row);
 		}
 	}
 
@@ -1125,9 +1195,22 @@ public class Canal<D> implements Iterable<D>
 
 	public static abstract class Expr<I, O extends Comparable<O>> implements Mapper<I, O>
 	{
+		private Object	alias		= null;
+
 		private Boolean	asc			= null;
 
 		private Boolean	nullsLast	= null;
+
+		public Object as()
+		{
+			return alias;
+		}
+
+		public Expr<I, O> as(Object alias)
+		{
+			this.alias = alias;
+			return this;
+		}
 
 		public Expr<I, O> asc()
 		{
@@ -3757,6 +3840,12 @@ public class Canal<D> implements Iterable<D>
 		}
 	}
 
+	public static interface PivotResultSetter<R>
+	{
+		public void set(R row, int rests, int inIdx, Object[] inItems, int aggIdx, Aggregator<?, ?>[] aggrs,
+				Object value) throws Exception;
+	}
+
 	protected static interface Pond<I, O> extends CloseableIterator<O>
 	{
 		void begin() throws Exception;
@@ -4039,7 +4128,12 @@ public class Canal<D> implements Iterable<D>
 				{
 					return (T) el.get(key);
 				}
-			};
+			}.as(key);
+		}
+
+		public static Expr<Map<String, Object>, ?>[] exprs(Expr<Map<String, Object>, ?>... exprs)
+		{
+			return exprs;
 		}
 
 		@Override
@@ -4125,6 +4219,45 @@ public class Canal<D> implements Iterable<D>
 		public RowCanal<R> peek(Action<? super R> action)
 		{
 			return super.peek(action).toRows();
+		}
+
+		@SuppressWarnings("unchecked")
+		public RowCanal<R> pivot(final Producer<R> rowIniter, Mapper<Object, String> prefixNamer,
+				final Expr<? extends Map<String, Object>, ?>[] restKeys,
+				Mapper<? extends Map<String, Object>, ?> forItem, Object[] inList,
+				final Aggregator<? extends Map<String, Object>, ?>... aggrs)
+		{
+			final Mapper<Object, String> prefixer = prefixNamer == null ? new Mapper<Object, String>()
+			{
+				@Override
+				public String map(Object el) throws Exception
+				{
+					return String.valueOf(el);
+				}
+			} : prefixNamer;
+			return super.pivot(new Mapper<Object[], R>()
+			{
+				@Override
+				public R map(Object[] el) throws Exception
+				{
+					R r = rowIniter.produce();
+					for (int i = 0; i < restKeys.length; i++)
+					{
+						r.put((String) restKeys[i].as(), el[i]);
+					}
+					return r;
+				}
+			}, new PivotResultSetter<R>()
+			{
+				@Override
+				public void set(R row, int rests, int inIdx, Object[] inList, int aggIdx, Aggregator<?, ?>[] aggrs,
+						Object value) throws Exception
+				{
+					Object alias = aggrs[aggIdx].as();
+					String label = prefixer.map(inList[inIdx]) + (alias != null ? "_" + alias : "");
+					row.put(label, value);
+				}
+			}, (Mapper<R, ?>[]) restKeys, (Mapper<R, ?>) forItem, inList, aggrs).toRows();
 		}
 
 		@Override
@@ -6142,9 +6275,9 @@ public class Canal<D> implements Iterable<D>
 
 		protected static class MAX<I, O extends Comparable<O>> extends AbstractAggregator<I, O>
 		{
-			protected final Expr<I, ? extends O> vop;
+			protected final Mapper<I, ? extends O> vop;
 
-			public MAX(Expr<I, ? extends O> vop)
+			public MAX(Mapper<I, ? extends O> vop)
 			{
 				if (vop == null)
 				{
@@ -6173,9 +6306,9 @@ public class Canal<D> implements Iterable<D>
 
 		protected static class MIN<I, O extends Comparable<O>> extends AbstractAggregator<I, O>
 		{
-			protected final Expr<I, ? extends O> vop;
+			protected final Mapper<I, ? extends O> vop;
 
-			public MIN(Expr<I, ? extends O> vop)
+			public MIN(Mapper<I, ? extends O> vop)
 			{
 				if (vop == null)
 				{
@@ -6469,12 +6602,12 @@ public class Canal<D> implements Iterable<D>
 			return new LEAD<I, O>(vop, offset, deft);
 		}
 
-		public <O extends Comparable<O>> Aggregator<I, O> MAX(Expr<I, ? extends O> vop)
+		public <O extends Comparable<O>> Aggregator<I, O> MAX(Mapper<I, ? extends O> vop)
 		{
 			return new MAX<I, O>(vop);
 		}
 
-		public <O extends Comparable<O>> Aggregator<I, O> MIN(Expr<I, ? extends O> vop)
+		public <O extends Comparable<O>> Aggregator<I, O> MIN(Mapper<I, ? extends O> vop)
 		{
 			return new MIN<I, O>(vop);
 		}
@@ -6905,7 +7038,7 @@ public class Canal<D> implements Iterable<D>
 			{
 				return value;
 			}
-		};
+		}.as(value);
 	}
 
 	protected static <R> WindowRanger<R> getWindowRanger(Window<R> window)
@@ -6977,6 +7110,11 @@ public class Canal<D> implements Iterable<D>
 	public static <E> Iterator<E> iterator(Producer<E> nexter)
 	{
 		return new ProducedIterator<E>(nexter);
+	}
+
+	public static <D> Mapper<D, ?>[] mappers(Mapper<D, ?>... mappers)
+	{
+		return mappers;
 	}
 
 	/**
@@ -8802,6 +8940,87 @@ public class Canal<D> implements Iterable<D>
 	public Canal<D> peek(Action<? super D> action)
 	{
 		return this.follow(new PeekOp<D>(action));
+	}
+
+	public <R> Canal<R> pivot(final Mapper<Object[], R> resultIniter, final PivotResultSetter<R> setter,
+			Mapper<D, ?>[] restKeyers, final Mapper<D, ?> forItem, final Object[] inList,
+			final Aggregator<?, ?>... aggrs)
+	{
+		final Set<Object> inSet = Tools.setOfArray(new HashSet<Object>(), inList);
+
+		@SuppressWarnings("unchecked")
+		final Mapper<D, ?>[] restKeys = restKeyers != null ? restKeyers : new Mapper[0];
+		final int rests = restKeys.length;
+		return this.filter(new Filter<D>()
+		{
+			@Override
+			public boolean filter(D el) throws Exception
+			{
+				return inSet.contains(forItem.map(el));
+			}
+		}).keyBy(new Mapper<D, ArrayRow>()
+		{
+			@Override
+			public ArrayRow map(D row) throws Exception
+			{
+				List<Object> keys = new ArrayList<Object>();
+				for (Mapper<D, ?> k : restKeys)
+				{
+					keys.add(k.map(row));
+				}
+				keys.add(forItem.map(row));
+				return new ArrayRow(keys.toArray());
+			}
+		}).groupByKey().mapValues(new StatefulMapper<Canal<D>, ArrayRow, Tuple2<Object, List<Object>>>()
+		{
+			@SuppressWarnings("unchecked")
+			@Override
+			public Tuple2<Object, List<Object>> map(Canal<D> grp, ArrayRow key) throws Exception
+			{
+				D[] rows = (D[]) grp.collect().toArray();
+				List<Object> res = new ArrayList<Object>(aggrs.length);
+				for (Aggregator<?, ?> aggr : aggrs)
+				{
+					Aggregator<D, ?> agg = (Aggregator<D, ?>) aggr;
+					Object value = agg.initial();
+					value = agg.gather(value, rows, 0, rows.length);
+					value = agg.update(value, rows, 0, rows.length);
+					res.add(agg.express(0, value, rows, 0, rows.length));
+				}
+				return Tuple.of(key.row[key.row.length - 1], res);
+			}
+		}).mapKey(new Mapper<ArrayRow, ArrayRow>()
+		{
+			@Override
+			public ArrayRow map(ArrayRow key) throws Exception
+			{
+				return new ArrayRow(Arrays.copyOf(key.row, key.row.length - 1));
+			}
+		}).groupByKey().mapValues(new Mapper<Canal<Tuple2<Object, List<Object>>>, Map<Object, List<Object>>>()
+		{
+			@Override
+			public Map<Object, List<Object>> map(Canal<Tuple2<Object, List<Object>>> grp) throws Exception
+			{
+				return grp.<Object, List<Object>> toPair().collectAsMap();
+			}
+		}).map(new Mapper<Tuple2<ArrayRow, Map<Object, List<Object>>>, R>()
+		{
+			@Override
+			public R map(Tuple2<ArrayRow, Map<Object, List<Object>>> row) throws Exception
+			{
+				R res = resultIniter.map(row._1.row);
+				for (int inIdx = 0; inIdx < inList.length; inIdx++)
+				{
+					Object inItem = inList[inIdx];
+					List<Object> pvt = row._2.get(inItem);
+					for (int aggIdx = 0; aggIdx < aggrs.length; aggIdx++)
+					{
+						setter.set(res, rests, inIdx, inList, aggIdx, aggrs, pvt != null ? pvt.get(aggIdx) : null);
+					}
+				}
+				return res;
+			}
+		});
 	}
 
 	/**
