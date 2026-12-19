@@ -912,9 +912,18 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		/**
 		 * 
 		 */
-		private static final long	serialVersionUID	= 1L;
+		private static final long					serialVersionUID	= 1L;
 
-		public static final int		LAST				= -1;
+		public static final int						LAST				= -1;
+
+		protected static final Comparator<Integer>	CMP_INT_DESC		= new Comparator<Integer>()
+																		{
+																			@Override
+																			public int compare(Integer a, Integer b)
+																			{
+																				return b - a;
+																			}
+																		};
 
 		protected static Set<Entry<String, Object>> entrySet(List<Object> array)
 		{
@@ -2907,9 +2916,8 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			if (keys != null)
 			{
+				Set<Integer> is = new TreeSet<Integer>(CMP_INT_DESC);
 				Set<String> ks = new HashSet<String>();
-				Set<Integer> is = new HashSet<Integer>();
-
 				for (Object k : keys)
 				{
 					Integer i = Index(k);
@@ -2923,7 +2931,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 					}
 				}
 
-				for (Integer i : new TreeSet<Integer>(is).descendingSet())
+				for (Integer i : is)
 				{
 					this.remove(i);
 				}
