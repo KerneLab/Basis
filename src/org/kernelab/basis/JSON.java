@@ -2907,9 +2907,30 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			if (keys != null)
 			{
-				for (Object o : keys)
+				Set<String> ks = new HashSet<String>();
+				Set<Integer> is = new HashSet<Integer>();
+
+				for (Object k : keys)
 				{
-					this.remove(o);
+					Integer i = Index(k);
+					if (i != null)
+					{
+						is.add(i);
+					}
+					else
+					{
+						ks.add(k != null ? k.toString() : null);
+					}
+				}
+
+				for (Integer i : new TreeSet<Integer>(is).descendingSet())
+				{
+					this.remove(i);
+				}
+
+				for (Object k : ks)
+				{
+					this.remove(k);
 				}
 			}
 			return this;
