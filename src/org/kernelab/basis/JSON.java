@@ -912,18 +912,9 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		/**
 		 * 
 		 */
-		private static final long					serialVersionUID	= 1L;
+		private static final long	serialVersionUID	= 1L;
 
-		public static final int						LAST				= -1;
-
-		protected static final Comparator<Integer>	CMP_INT_DESC		= new Comparator<Integer>()
-																		{
-																			@Override
-																			public int compare(Integer a, Integer b)
-																			{
-																				return b - a;
-																			}
-																		};
+		public static final int		LAST				= -1;
 
 		protected static Set<Entry<String, Object>> entrySet(List<Object> array)
 		{
@@ -947,7 +938,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		 *         Integer {@code value < 0}, otherwise returns the Integer
 		 *         value.
 		 */
-		protected static Integer Index(Object o)
+		public static Integer Index(Object o)
 		{
 			if (o != null)
 			{
@@ -976,7 +967,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		 *         Integer {@code value < 0}, otherwise returns the Integer
 		 *         value.
 		 */
-		protected static Integer Index(String key)
+		public static Integer Index(String key)
 		{
 			if (key == null)
 			{
@@ -2227,6 +2218,13 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		}
 
 		@Override
+		public JSAN deleteAll(Filter<Object> pred)
+		{
+			super.deleteAll(pred);
+			return this;
+		}
+
+		@Override
 		public JSAN deleteAll(Iterable<? extends Object> values)
 		{
 			super.deleteAll(values);
@@ -2241,39 +2239,17 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		}
 
 		@Override
-		public JSAN deleteNulls()
+		public JSAN deleteAll(StatefulMapper<Object, String, Boolean> pred)
 		{
-			Set<String> keys = new HashSet<String>();
-			for (String key : object().keySet())
-			{
-				if (this.attr(key) == null)
-				{
-					keys.add(key);
-				}
-			}
-			for (String key : keys)
-			{
-				object().remove(key);
-			}
+			super.deleteAll(pred);
 			return this;
 		}
 
-		public JSAN deleteNulls(boolean jsonOnly)
+		@Override
+		public JSAN deleteNulls()
 		{
-			if (jsonOnly)
-			{
-				return this.deleteNulls();
-			}
-
-			Set<String> keys = new HashSet<String>();
-			for (String key : this.keySet())
-			{
-				if (this.attr(key) == null)
-				{
-					keys.add(key);
-				}
-			}
-			return this.removeAll(keys);
+			super.deleteNulls();
+			return this;
 		}
 
 		@Override
@@ -2916,7 +2892,7 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			if (keys != null)
 			{
-				Set<Integer> is = new TreeSet<Integer>(CMP_INT_DESC);
+				Set<Integer> is = new TreeSet<Integer>(Tools.DESCEND_ORDER);
 				Set<String> ks = new HashSet<String>();
 				for (Object k : keys)
 				{
@@ -9228,6 +9204,30 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		return this;
 	}
 
+	public JSON deleteAll(Filter<Object> pred)
+	{
+		Set<String> keys = new HashSet<String>();
+		for (String key : this.keySet())
+		{
+			try
+			{
+				if (pred.filter(this.attr(key)))
+				{
+					keys.add(key);
+				}
+			}
+			catch (RuntimeException e)
+			{
+				throw e;
+			}
+			catch (Exception e)
+			{
+				throw new RuntimeException(e);
+			}
+		}
+		return this.removeAll(keys);
+	}
+
 	public JSON deleteAll(Iterable<? extends Object> values)
 	{
 		for (Object v : values)
@@ -9249,17 +9249,33 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		return this;
 	}
 
-	public JSON deleteNulls()
+	public JSON deleteAll(StatefulMapper<Object, String, Boolean> pred)
 	{
 		Set<String> keys = new HashSet<String>();
 		for (String key : this.keySet())
 		{
-			if (this.attr(key) == null)
+			try
 			{
-				keys.add(key);
+				if (pred.map(this.attr(key), key))
+				{
+					keys.add(key);
+				}
+			}
+			catch (RuntimeException e)
+			{
+				throw e;
+			}
+			catch (Exception e)
+			{
+				throw new RuntimeException(e);
 			}
 		}
 		return this.removeAll(keys);
+	}
+
+	public JSON deleteNulls()
+	{
+		return this.deleteAll(Tools.FILTER_NULL);
 	}
 
 	@Override

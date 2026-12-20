@@ -99,40 +99,85 @@ import org.kernelab.basis.io.DataWriter;
  */
 public class Tools
 {
-	private static final PrintStream		STD_OUT					= System.out;
+	private static final PrintStream			STD_OUT					= System.out;
 
-	private static final PrintStream		STD_ERR					= System.err;
+	private static final PrintStream			STD_ERR					= System.err;
 
-	private static final Set<PrintStream>	Outs					= new LinkedHashSet<PrintStream>();
+	private static final Set<PrintStream>		Outs					= new LinkedHashSet<PrintStream>();
 
-	public static final int					BUFFER_SIZE				= 1024;
+	public static final int						BUFFER_SIZE				= 1024;
 
-	public static final Pattern				REGEX_VARIABLE			= Pattern
+	public static final Pattern					REGEX_VARIABLE			= Pattern
 			.compile("\\$(?:(\\w+?)\\b|\\{(\\w+?)\\})");
 
-	protected static final Calendar			CALENDAR				= new GregorianCalendar();
-
-	public static final String				LOCAL_DATETIME_FORMAT	= "yyyy-MM-dd HH:mm:ss";
-
-	public static final String				FULL_DATETIME_FORMAT	= "yyyy-MM-dd'T'HH:mm:ss.SSSZ";
-
-	public static final String				SCRIPT_DATETIME_FORMAT	= "MM-dd-yyyy HH:mm:ss 'GMT'Z";
-
-	public static String					DEFAULT_DATETIME_FORMAT	= LOCAL_DATETIME_FORMAT;
-
-	private static final ExecutorService	CACHED_DAEMON_EXECUTOR	= Executors.newCachedThreadPool(new ThreadFactory()
-																	{
-																		public Thread newThread(Runnable r)
+	@SuppressWarnings("rawtypes")
+	public static final Comparator<Comparable>	ASCEND_ORDER			= new Comparator<Comparable>()
 																		{
-																			Thread thread = new Thread(r);
-																			thread.setDaemon(true);
-																			return thread;
-																		}
-																	});
+																			@SuppressWarnings("unchecked")
+																			@Override
+																			public int compare(Comparable a,
+																					Comparable b)
+																			{
+																				return a.compareTo(b);
+																			}
+																		};
 
-	private static Set<Class<?>>			PRIMITIVES				= new HashSet<Class<?>>();
+	@SuppressWarnings("rawtypes")
+	public static final Comparator<Comparable>	DESCEND_ORDER			= new Comparator<Comparable>()
+																		{
+																			@SuppressWarnings("unchecked")
+																			@Override
+																			public int compare(Comparable a,
+																					Comparable b)
+																			{
+																				return b.compareTo(a);
+																			}
+																		};
 
-	private static Set<Class<?>>			BOXINGS					= new HashSet<Class<?>>();
+	public static final Filter<Object>			FILTER_NULL				= new Filter<Object>()
+																		{
+																			@Override
+																			public boolean filter(Object v)
+																					throws Exception
+																			{
+																				return v == null;
+																			}
+																		};
+
+	public static final Filter<Object>			FILTER_NO_NULL			= new Filter<Object>()
+																		{
+																			@Override
+																			public boolean filter(Object v)
+																					throws Exception
+																			{
+																				return v != null;
+																			}
+																		};
+
+	protected static final Calendar				CALENDAR				= new GregorianCalendar();
+
+	public static final String					LOCAL_DATETIME_FORMAT	= "yyyy-MM-dd HH:mm:ss";
+
+	public static final String					FULL_DATETIME_FORMAT	= "yyyy-MM-dd'T'HH:mm:ss.SSSZ";
+
+	public static final String					SCRIPT_DATETIME_FORMAT	= "MM-dd-yyyy HH:mm:ss 'GMT'Z";
+
+	public static String						DEFAULT_DATETIME_FORMAT	= LOCAL_DATETIME_FORMAT;
+
+	private static final ExecutorService		CACHED_DAEMON_EXECUTOR	= Executors
+			.newCachedThreadPool(new ThreadFactory()
+																				{
+																					public Thread newThread(Runnable r)
+																					{
+																						Thread thread = new Thread(r);
+																						thread.setDaemon(true);
+																						return thread;
+																					}
+																				});
+
+	private static Set<Class<?>>				PRIMITIVES				= new HashSet<Class<?>>();
+
+	private static Set<Class<?>>				BOXINGS					= new HashSet<Class<?>>();
 
 	static
 	{
