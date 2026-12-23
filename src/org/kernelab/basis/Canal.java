@@ -8994,23 +8994,30 @@ public class Canal<D> implements Iterable<D>
 			{
 				return new ArrayRow(Arrays.copyOf(key.row, key.row.length - 1));
 			}
-		}).groupByKey().mapValues(new Mapper<Canal<Tuple2<Object, List<Object>>>, Map<Object, List<Object>>>()
+		}).groupByKey().mapValues(new Mapper<Canal<Tuple2<Object, List<Object>>>, Map<String, List<Object>>>()
 		{
 			@Override
-			public Map<Object, List<Object>> map(Canal<Tuple2<Object, List<Object>>> grp) throws Exception
+			public Map<String, List<Object>> map(Canal<Tuple2<Object, List<Object>>> grp) throws Exception
 			{
-				return grp.<Object, List<Object>> toPair().collectAsMap();
+				return grp.<Object, List<Object>> toPair().mapKey(new Mapper<Object, String>()
+				{
+					@Override
+					public String map(Object k) throws Exception
+					{
+						return k != null ? k.toString() : null;
+					}
+				}).collectAsMap();
 			}
-		}).map(new Mapper<Tuple2<ArrayRow, Map<Object, List<Object>>>, R>()
+		}).map(new Mapper<Tuple2<ArrayRow, Map<String, List<Object>>>, R>()
 		{
 			@Override
-			public R map(Tuple2<ArrayRow, Map<Object, List<Object>>> row) throws Exception
+			public R map(Tuple2<ArrayRow, Map<String, List<Object>>> row) throws Exception
 			{
 				R res = resultIniter.map(row._1.row);
 				int inIdx = 0;
 				for (Object inItem : inList)
 				{
-					List<Object> pvt = row._2.get(inItem);
+					List<Object> pvt = row._2.get(inItem != null ? inItem.toString() : null);
 					for (int aggIdx = 0; aggIdx < aggrs.length; aggIdx++)
 					{
 						setter.set(res, rests, inIdx, inItem, aggIdx, aggrs, pvt != null ? pvt.get(aggIdx) : null);
