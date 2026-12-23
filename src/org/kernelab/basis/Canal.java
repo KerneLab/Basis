@@ -404,7 +404,7 @@ public class Canal<D> implements Iterable<D>
 		}
 
 		public ArrayCanal pivot(Mapper<Object[], ?>[] restKeys, final Mapper<Object[], ?> forItem,
-				final Object[] inList, final Aggregator<?, ?>... aggrs)
+				final Collection<Object> inList, final Aggregator<?, ?>... aggrs)
 		{
 			return super.pivot(new Mapper<Object[], Object[]>()
 			{
@@ -418,8 +418,8 @@ public class Canal<D> implements Iterable<D>
 			}, new PivotResultSetter<Object[]>()
 			{
 				@Override
-				public void set(Object[] row, int rests, int inIdx, Object[] inList, int aggIdx,
-						Aggregator<?, ?>[] aggrs, Object value)
+				public void set(Object[] row, int rests, int inIdx, Object inItem, int aggIdx, Aggregator<?, ?>[] aggrs,
+						Object value)
 				{
 					row[rests + inIdx * aggrs.length + aggIdx] = value;
 				}
@@ -3842,8 +3842,8 @@ public class Canal<D> implements Iterable<D>
 
 	public static interface PivotResultSetter<R>
 	{
-		public void set(R row, int rests, int inIdx, Object[] inItems, int aggIdx, Aggregator<?, ?>[] aggrs,
-				Object value) throws Exception;
+		public void set(R row, int rests, int inIdx, Object inItem, int aggIdx, Aggregator<?, ?>[] aggrs, Object value)
+				throws Exception;
 	}
 
 	protected static interface Pond<I, O> extends CloseableIterator<O>
@@ -4224,7 +4224,7 @@ public class Canal<D> implements Iterable<D>
 		@SuppressWarnings("unchecked")
 		public RowCanal<R> pivot(final Producer<R> rowIniter, Mapper<Object, String> prefixNamer,
 				final Expr<? extends Map<String, Object>, ?>[] restKeys,
-				Mapper<? extends Map<String, Object>, ?> forItem, Object[] inList,
+				Mapper<? extends Map<String, Object>, ?> forItem, Collection<Object> inList,
 				final Aggregator<? extends Map<String, Object>, ?>... aggrs)
 		{
 			final Mapper<Object, String> prefixer = prefixNamer == null ? new Mapper<Object, String>()
@@ -4250,11 +4250,11 @@ public class Canal<D> implements Iterable<D>
 			}, new PivotResultSetter<R>()
 			{
 				@Override
-				public void set(R row, int rests, int inIdx, Object[] inList, int aggIdx, Aggregator<?, ?>[] aggrs,
+				public void set(R row, int rests, int inIdx, Object inItem, int aggIdx, Aggregator<?, ?>[] aggrs,
 						Object value) throws Exception
 				{
 					Object alias = aggrs[aggIdx].as();
-					String label = prefixer.map(inList[inIdx]) + (alias != null ? "_" + alias : "");
+					String label = prefixer.map(inItem) + (alias != null ? "_" + alias : "");
 					row.put(label, value);
 				}
 			}, (Mapper<R, ?>[]) restKeys, (Mapper<R, ?>) forItem, inList, aggrs).toRows();
@@ -8943,11 +8943,9 @@ public class Canal<D> implements Iterable<D>
 	}
 
 	public <R> Canal<R> pivot(final Mapper<Object[], R> resultIniter, final PivotResultSetter<R> setter,
-			Mapper<D, ?>[] restKeyers, final Mapper<D, ?> forItem, final Object[] inList,
+			Mapper<D, ?>[] restKeyers, final Mapper<D, ?> forItem, final Collection<Object> inList,
 			final Aggregator<?, ?>... aggrs)
 	{
-		final Set<Object> inSet = Tools.setOfArray(new HashSet<Object>(), inList);
-
 		@SuppressWarnings("unchecked")
 		final Mapper<D, ?>[] restKeys = restKeyers != null ? restKeyers : new Mapper[0];
 		final int rests = restKeys.length;
@@ -8956,7 +8954,7 @@ public class Canal<D> implements Iterable<D>
 			@Override
 			public boolean filter(D el) throws Exception
 			{
-				return inSet.contains(forItem.map(el));
+				return inList.contains(forItem.map(el));
 			}
 		}).keyBy(new Mapper<D, ArrayRow>()
 		{
@@ -9009,14 +9007,15 @@ public class Canal<D> implements Iterable<D>
 			public R map(Tuple2<ArrayRow, Map<Object, List<Object>>> row) throws Exception
 			{
 				R res = resultIniter.map(row._1.row);
-				for (int inIdx = 0; inIdx < inList.length; inIdx++)
+				int inIdx = 0;
+				for (Object inItem : inList)
 				{
-					Object inItem = inList[inIdx];
 					List<Object> pvt = row._2.get(inItem);
 					for (int aggIdx = 0; aggIdx < aggrs.length; aggIdx++)
 					{
-						setter.set(res, rests, inIdx, inList, aggIdx, aggrs, pvt != null ? pvt.get(aggIdx) : null);
+						setter.set(res, rests, inIdx, inItem, aggIdx, aggrs, pvt != null ? pvt.get(aggIdx) : null);
 					}
+					inIdx++;
 				}
 				return res;
 			}
