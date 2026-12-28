@@ -50,6 +50,9 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collection;
@@ -1130,6 +1133,18 @@ public class Tools
 		else if (cls == java.sql.Time.class)
 		{
 			return (T) JSON.CastToTime(obj);
+		}
+		else if (cls == LocalDateTime.class)
+		{
+			return (T) JSON.CastToLocalDateTime(obj);
+		}
+		else if (cls == LocalDate.class)
+		{
+			return (T) JSON.CastToLocalDate(obj);
+		}
+		else if (cls == LocalTime.class)
+		{
+			return (T) JSON.CastToLocalTime(obj);
 		}
 		else if (cls == BigDecimal.class)
 		{

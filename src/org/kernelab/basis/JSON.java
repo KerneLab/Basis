@@ -25,6 +25,9 @@ import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.text.DateFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.AbstractCollection;
 import java.util.AbstractSet;
 import java.util.ArrayList;
@@ -2950,6 +2953,54 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 					}
 				}
 				this.deleteAll(temp);
+			}
+			return this;
+		}
+
+		public JSAN setupDate(int index)
+		{
+			return this.setupDate(index, null);
+		}
+
+		public JSAN setupDate(int index, Date deft)
+		{
+			Object val = this.attr(index);
+			if (val != null && !(val instanceof Date))
+			{
+				Date dt = CastToDate(val);
+				attr(index, dt != null ? dt : deft);
+			}
+			return this;
+		}
+
+		public JSAN setupTime(int index)
+		{
+			return this.setupTime(index, null);
+		}
+
+		public JSAN setupTime(int index, Time deft)
+		{
+			Object val = this.attr(index);
+			if (val != null && !(val instanceof Time))
+			{
+				Time tm = CastToTime(val);
+				attr(index, tm != null ? tm : deft);
+			}
+			return this;
+		}
+
+		public JSAN setupTimestamp(int index)
+		{
+			return this.setupTimestamp(index, null);
+		}
+
+		public JSAN setupTimestamp(int index, Timestamp deft)
+		{
+			Object val = this.attr(index);
+			if (val != null && !(val instanceof Timestamp))
+			{
+				Timestamp ts = CastToTimestamp(val);
+				attr(index, ts != null ? ts : deft);
 			}
 			return this;
 		}
@@ -6299,6 +6350,123 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		return null;
 	}
 
+	public static LocalDate CastToLocalDate(Object obj)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj);
+			if (millis != null)
+			{
+				return new Date(millis).toLocalDate();
+			}
+		}
+		return null;
+	}
+
+	public static LocalDate CastToLocalDate(Object obj, DateFormat format)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj, format);
+			if (millis != null)
+			{
+				return new Date(millis).toLocalDate();
+			}
+		}
+		return null;
+	}
+
+	public static LocalDate CastToLocalDate(Object obj, String format)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj, format);
+			if (millis != null)
+			{
+				return new Date(millis).toLocalDate();
+			}
+		}
+		return null;
+	}
+
+	public static LocalDateTime CastToLocalDateTime(Object obj)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj);
+			if (millis != null)
+			{
+				return new Timestamp(millis).toLocalDateTime();
+			}
+		}
+		return null;
+	}
+
+	public static LocalDateTime CastToLocalDateTime(Object obj, DateFormat format)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj, format);
+			if (millis != null)
+			{
+				return new Timestamp(millis).toLocalDateTime();
+			}
+		}
+		return null;
+	}
+
+	public static LocalDateTime CastToLocalDateTime(Object obj, String format)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj, format);
+			if (millis != null)
+			{
+				return new Timestamp(millis).toLocalDateTime();
+			}
+		}
+		return null;
+	}
+
+	public static LocalTime CastToLocalTime(Object obj)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj);
+			if (millis != null)
+			{
+				return new Time(millis).toLocalTime();
+			}
+		}
+		return null;
+	}
+
+	public static LocalTime CastToLocalTime(Object obj, DateFormat format)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj, format);
+			if (millis != null)
+			{
+				return new Time(millis).toLocalTime();
+			}
+		}
+		return null;
+	}
+
+	public static LocalTime CastToLocalTime(Object obj, String format)
+	{
+		if (obj != null)
+		{
+			Long millis = CastToTimeInMillis(obj, format);
+			if (millis != null)
+			{
+				return new Time(millis).toLocalTime();
+			}
+		}
+		return null;
+	}
+
 	public static Long CastToLong(Object obj)
 	{
 		if (obj != null)
@@ -6355,7 +6523,11 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 			{
 				try
 				{
-					if (obj instanceof java.util.Date)
+					if (obj instanceof BigDecimal)
+					{
+						return ((BigDecimal) obj).toPlainString();
+					}
+					else if (obj instanceof java.util.Date)
 					{
 						return String.valueOf(((java.util.Date) obj).getTime());
 					}
@@ -7829,6 +8001,18 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			val = CastToTime(obj);
 		}
+		else if (LocalDateTime.class == type)
+		{
+			val = CastToLocalDateTime(obj);
+		}
+		else if (LocalDate.class == type)
+		{
+			val = CastToLocalDate(obj);
+		}
+		else if (LocalTime.class == type)
+		{
+			val = CastToLocalTime(obj);
+		}
 		else if (Byte.TYPE == type || Byte.class == type)
 		{
 			val = CastToByte(obj);
@@ -8772,49 +8956,69 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		return ValueOf(object, null);
 	}
 
-	public static Object ValueOf(Object object, Map<Class<?>, Object> reflects)
+	public static Object ValueOf(Object obj, Map<Class<?>, Object> reflects)
 	{
-		if (ReflectOf(object, reflects) != null)
+		if (ReflectOf(obj, reflects) != null)
 		{
-			if (IsArray(object) || (object instanceof Iterable && !IsPlainJSON(object)))
+			if (IsArray(obj) || (obj instanceof Iterable && !IsPlainJSON(obj)))
 			{
-				return JSAN.Reflect(reflects, object);
+				return JSAN.Reflect(reflects, obj);
 			}
 			else
 			{
-				return JSON.Reflect(reflects, object);
+				return JSON.Reflect(reflects, obj);
 			}
 		}
 		else
 		{
-			if (object == null //
-					|| object instanceof String || object instanceof Boolean || object instanceof Number //
-					|| object instanceof JSON || object instanceof java.util.Date || object instanceof Calendar //
-					|| object instanceof Character || object instanceof Function || object instanceof Quotation)
+			if (obj == null //
+					|| obj instanceof String || obj instanceof Boolean || obj instanceof Number //
+					|| obj instanceof JSON || obj instanceof java.util.Date //
+					|| obj instanceof Character || obj instanceof Function || obj instanceof Quotation)
 			{
-				return object;
+				return obj;
 			}
-			else if (object instanceof CharSequence)
+			else if (obj instanceof CharSequence)
 			{
-				return object.toString();
+				return obj.toString();
 			}
-			else if (object instanceof java.sql.Clob)
+			else if (obj instanceof Calendar || obj instanceof LocalDateTime || obj instanceof LocalDate
+					|| obj instanceof LocalTime)
+			{
+				if (obj instanceof Calendar)
+				{
+					return new Timestamp(((Calendar) obj).getTimeInMillis());
+				}
+				else if (obj instanceof LocalDateTime)
+				{
+					return Timestamp.valueOf((LocalDateTime) obj);
+				}
+				else if (obj instanceof LocalDate)
+				{
+					return Date.valueOf((LocalDate) obj);
+				}
+				else if (obj instanceof LocalTime)
+				{
+					return Time.valueOf((LocalTime) obj);
+				}
+			}
+			else if (obj instanceof java.sql.Clob)
 			{
 				try
 				{
-					return Tools.readerToStringBuilder(((java.sql.Clob) object).getCharacterStream()).toString();
+					return Tools.readerToStringBuilder(((java.sql.Clob) obj).getCharacterStream()).toString();
 				}
 				catch (Exception e)
 				{
 				}
 			}
-			else if (IsArray(object) || object instanceof Iterable)
+			else if (IsArray(obj) || obj instanceof Iterable)
 			{
-				return JSAN.Reflect(reflects, object);
+				return JSAN.Reflect(reflects, obj);
 			}
 			else
 			{
-				return JSON.Reflect(reflects, object);
+				return JSON.Reflect(reflects, obj);
 			}
 		}
 		return null;
@@ -10344,6 +10548,54 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 					hirch.outer(null).entry(null);
 				}
 			}
+		}
+		return this;
+	}
+
+	public JSON setupDate(String key)
+	{
+		return setupDate(key, null);
+	}
+
+	public JSON setupDate(String key, Date deft)
+	{
+		Object val = this.attr(key);
+		if (val != null && !(val instanceof Date))
+		{
+			Date dt = CastToDate(val);
+			attr(key, dt != null ? dt : deft);
+		}
+		return this;
+	}
+
+	public JSON setupTime(String key)
+	{
+		return setupTime(key, null);
+	}
+
+	public JSON setupTime(String key, Time deft)
+	{
+		Object val = this.attr(key);
+		if (val != null && !(val instanceof Time))
+		{
+			Time tm = CastToTime(val);
+			attr(key, tm != null ? tm : deft);
+		}
+		return this;
+	}
+
+	public JSON setupTimestamp(String key)
+	{
+		return setupTimestamp(key, null);
+	}
+
+	public JSON setupTimestamp(String key, Timestamp deft)
+	{
+		Object val = this.attr(key);
+		if (val != null && !(val instanceof Timestamp))
+		{
+			Timestamp ts = CastToTimestamp(val);
+			attr(key, ts != null ? ts : deft);
 		}
 		return this;
 	}
