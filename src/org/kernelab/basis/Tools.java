@@ -1134,18 +1134,6 @@ public class Tools
 		{
 			return (T) JSON.CastToTime(obj);
 		}
-		else if (cls == LocalDateTime.class)
-		{
-			return (T) JSON.CastToLocalDateTime(obj);
-		}
-		else if (cls == LocalDate.class)
-		{
-			return (T) JSON.CastToLocalDate(obj);
-		}
-		else if (cls == LocalTime.class)
-		{
-			return (T) JSON.CastToLocalTime(obj);
-		}
 		else if (cls == BigDecimal.class)
 		{
 			return (T) JSON.CastToBigDecimal(obj);
@@ -1160,7 +1148,29 @@ public class Tools
 		}
 		else
 		{
-			return (T) JSON.CastAs(obj, cls);
+			try
+			{
+				if (cls == LocalDateTime.class)
+				{
+					return (T) JSON.CastToLocalDateTime(obj);
+				}
+				else if (cls == LocalDate.class)
+				{
+					return (T) JSON.CastToLocalDate(obj);
+				}
+				else if (cls == LocalTime.class)
+				{
+					return (T) JSON.CastToLocalTime(obj);
+				}
+				else
+				{
+					return (T) JSON.CastAs(obj, cls);
+				}
+			}
+			catch (Throwable e)
+			{
+				return (T) JSON.CastAs(obj, cls);
+			}
 		}
 	}
 

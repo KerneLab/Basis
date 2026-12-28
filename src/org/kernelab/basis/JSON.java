@@ -6531,10 +6531,11 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 					{
 						return String.valueOf(((java.util.Date) obj).getTime());
 					}
-					else if (obj instanceof java.util.Calendar)
-					{
-						return String.valueOf(((java.util.Calendar) obj).getTimeInMillis());
-					}
+					// else if (obj instanceof java.util.Calendar)
+					// {
+					// return String.valueOf(((java.util.Calendar)
+					// obj).getTimeInMillis());
+					// }
 					else if (obj instanceof java.sql.Clob)
 					{
 						return Tools.readerToStringBuilder(((java.sql.Clob) obj).getCharacterStream()).toString();
@@ -8001,18 +8002,6 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			val = CastToTime(obj);
 		}
-		else if (LocalDateTime.class == type)
-		{
-			val = CastToLocalDateTime(obj);
-		}
-		else if (LocalDate.class == type)
-		{
-			val = CastToLocalDate(obj);
-		}
-		else if (LocalTime.class == type)
-		{
-			val = CastToLocalTime(obj);
-		}
 		else if (Byte.TYPE == type || Byte.class == type)
 		{
 			val = CastToByte(obj);
@@ -8300,7 +8289,29 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		}
 		else
 		{
-			val = obj;
+			try
+			{
+				if (LocalDateTime.class == type)
+				{
+					val = CastToLocalDateTime(obj);
+				}
+				else if (LocalDate.class == type)
+				{
+					val = CastToLocalDate(obj);
+				}
+				else if (LocalTime.class == type)
+				{
+					val = CastToLocalTime(obj);
+				}
+				else
+				{
+					val = obj;
+				}
+			}
+			catch (Throwable e)
+			{
+				val = obj;
+			}
 		}
 
 		return val;
@@ -8941,10 +8952,11 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 		{
 			return String.valueOf(((java.util.Date) value).getTime());
 		}
-		else if (value instanceof java.util.Calendar)
-		{
-			return String.valueOf(((java.util.Calendar) value).getTimeInMillis());
-		}
+		// else if (value instanceof java.util.Calendar)
+		// {
+		// return String.valueOf(((java.util.Calendar)
+		// value).getTimeInMillis());
+		// }
 		else
 		{
 			return value.toString();
@@ -8982,25 +8994,9 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 			{
 				return obj.toString();
 			}
-			else if (obj instanceof Calendar || obj instanceof LocalDateTime || obj instanceof LocalDate
-					|| obj instanceof LocalTime)
+			else if (obj instanceof Calendar)
 			{
-				if (obj instanceof Calendar)
-				{
-					return new Timestamp(((Calendar) obj).getTimeInMillis());
-				}
-				else if (obj instanceof LocalDateTime)
-				{
-					return Timestamp.valueOf((LocalDateTime) obj);
-				}
-				else if (obj instanceof LocalDate)
-				{
-					return Date.valueOf((LocalDate) obj);
-				}
-				else if (obj instanceof LocalTime)
-				{
-					return Time.valueOf((LocalTime) obj);
-				}
+				return new Timestamp(((Calendar) obj).getTimeInMillis());
 			}
 			else if (obj instanceof java.sql.Clob)
 			{
@@ -9018,7 +9014,29 @@ public class JSON implements Map<String, Object>, Iterable<Object>, Serializable
 			}
 			else
 			{
-				return JSON.Reflect(reflects, obj);
+				try
+				{
+					if (obj instanceof LocalDateTime)
+					{
+						return Timestamp.valueOf((LocalDateTime) obj);
+					}
+					else if (obj instanceof LocalDate)
+					{
+						return Date.valueOf((LocalDate) obj);
+					}
+					else if (obj instanceof LocalTime)
+					{
+						return Time.valueOf((LocalTime) obj);
+					}
+					else
+					{
+						return JSON.Reflect(reflects, obj);
+					}
+				}
+				catch (Throwable e)
+				{
+					return JSON.Reflect(reflects, obj);
+				}
 			}
 		}
 		return null;
